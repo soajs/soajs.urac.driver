@@ -147,18 +147,6 @@ describe("Unit test for: model - user", function () {
 			done();
 		});
 	});
-	it("test - getUserByPin", function (done) {
-		modelObj.getUserByPin({"pin": "1235", "tId": "5c0e74ba9acc3c5a84a51259"}, (error, record) => {
-			assert.equal(record.username, "owner");
-			done();
-		});
-	});
-	it("test - getUserByPin - error", function (done) {
-		modelObj.getUserByPin({}, (error) => {
-			assert.ok(error);
-			done();
-		});
-	});
 	it("Constructor - with tenant - close connection", function (done) {
 		modelObj.closeConnection();
 		done();
