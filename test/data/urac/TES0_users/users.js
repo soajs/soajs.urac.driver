@@ -18,11 +18,7 @@ let records = [
                 {
                     tenant: {
                         id: "5c0e74ba9acc3c5a84a51251",
-                        code: "TES1",
-                        pin: {
-                            code: "5678",
-                            allowed: true
-                        }
+                        code: "TES1"
                     },
                     groups: [
                         "sub"
@@ -31,11 +27,7 @@ let records = [
                 {
                     tenant: {
                         id: "THYME_tID",
-                        code: "THYME_CODE",
-                        pin: {
-                            code: "5677",
-                            allowed: true
-                        }
+                        code: "THYME_CODE"
                     },
                     groups: [
                         "waiter"
@@ -62,6 +54,7 @@ let records = [
         tenant: {
             id: "5c0e74ba9acc3c5a84a51259",
             code: "TES0",
+            // a stored pin from an older version, ignored
             pin: {
                 code: "1235",
                 allowed: true
