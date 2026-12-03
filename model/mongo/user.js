@@ -274,33 +274,6 @@ User.prototype.getUserByUsernameOrId = function (data, cb) {
 };
 
 /**
- * To get a user by pin and status
- *
- * @param data
- *  should have:
- *      required (pin, status)
- *
- * @param cb
- */
-
-User.prototype.getUserByPin = function (data, cb) {
-	let __self = this;
-	if (!data || (!data.pin && !data.tId)) {
-		let error = new Error("pin and tId are required.");
-		return cb(error, null);
-	}
-	let condition = {
-		$or: [
-			{ $and: [{ 'tenant.pin.code': data.pin }, { 'tenant.id': data.tId }] },
-			{ "config.allowedTenants": { "$elemMatch": { $and: [{ 'tenant.pin.code': data.pin }, { 'tenant.id': data.tId }] } } }
-		]
-	};
-	__self.mongoCore.findOne(colName, condition, null, (err, record) => {
-		return cb(err, record);
-	});
-};
-
-/**
  * To close all opened mongoDB connection
  *
  */

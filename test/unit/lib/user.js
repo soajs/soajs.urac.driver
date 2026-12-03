@@ -208,17 +208,18 @@ describe("Unit test for: lib - user", function () {
 		};
 		BL.find(soajs, data, modelUserObj, (error, record) => {
 			assert.equal(record.username, "owner");
+			_id = record._id;
 			done();
 		});
 	});
-	it("test - find - pin", function (done) {
+	it("test - find - a pin finds no user", function (done) {
 		let data = {
 			"pin": "1235",
 			"tId": "5c0e74ba9acc3c5a84a51259"
 		};
 		BL.find(soajs, data, modelUserObj, (error, record) => {
-			assert.equal(record.username, "owner");
-			_id = record._id;
+			assert.ifError(error);
+			assert.equal(record, null);
 			done();
 		});
 	});

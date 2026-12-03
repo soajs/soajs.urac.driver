@@ -50,54 +50,6 @@ describe("Unit test for: urac.driver", function () {
 		},
 		"config": helper.requireModule("./config.js")
 	};
-	it("test - loginByPin - error pin", function (done) {
-		soajs.servicesConfig.urac.model = "mongo";
-		driver.loginByPin(soajs, {}, (error) => {
-			assert.equal(error.code, "403");
-			done();
-		});
-	});
-	it("test - loginByPin - error tenant", function (done) {
-		let input = {
-			"pin": "1235"
-		};
-		soajs.tenant.id = "9999999999";
-		driver.login(soajs, input, (error) => {
-			assert.equal(error.code, "403");
-			done();
-		});
-	});
-	it("test - loginByPin", function (done) {
-		let input = {
-			"pin": "1235"
-		};
-		soajs.tenant.id = "5c0e74ba9acc3c5a84a51259";
-		driver.loginByPin(soajs, input, (error, record) => {
-			assert.equal(record.email, 'me@localhost.com');
-			assert.ok(record.groupsConfig);
-			done();
-		});
-	});
-	it("test - loginByPin - sub tenant", function (done) {
-		let input = {
-			"pin": "5678"
-		};
-		soajs.tenant = {
-			id: "5c0e74ba9acc3c5a84a51251",
-			code: "TES1",
-			main: {
-				"code": "TES0",
-				"id": "5c0e74ba9acc3c5a84a51259"
-			}
-		};
-		driver.loginByPin(soajs, input, (error, record) => {
-			assert.equal(record.email, 'me@localhost.com');
-			assert.deepStrictEqual(record.groups, ['sub']);
-			assert.ok(record.groupsConfig);
-			done();
-		});
-	});
-
 	it.skip("test - login - error model", function (done) {
 		soajs.tenant = {
 			"code": "TES0",
