@@ -32,11 +32,6 @@
   },
   "dependencies": {
     "async": "3.2.6",
-    "soajs": {
-      "core": {
-        "modules": "5.2.24"
-      }
-    },
-    "soajs.core.modules": "5.2.22"
+    "soajs.core.modules": "5.2.24"
   }
 }
