@@ -259,4 +259,172 @@ describe("Unit test for: urac.driver", function () {
 			});
 		});
 	});
+
+	describe("getRecord with an id and a username", function () {
+		const Mongo = coreModules.mongo;
+		const tenant = { "id": "5c0e74ba9acc3c5a84a51259", "code": "TES0" };
+		// made-up ids: a and b are stored, gone never is
+		const a = "6b3000000000000000000a01";
+		const b = "6b3000000000000000000b01";
+		const c = "6b3000000000000000000c01";
+		const d = "6b3000000000000000000d01";
+		const gone = "6b30000000000000000000ff";
+		const e = "6b3000000000000000000e01";
+		const f = "6b3000000000000000000f01";
+		const g = "6b3000000000000000000a02";
+		let mongo = null;
+		let tes0 = () => Object.assign({}, soajs, { "tenant": tenant });
+		let user = (id, username, email, status) => {
+			return {
+				"_id": mongo.ObjectId(id), "username": username, "email": email, "firstName": "made", "lastName": "up",
+				"status": status || "active", "profile": {}, "groups": [], "config": {}, "tenant": tenant, "ts": 1
+			};
+		};
+		// the driver calls back from inside a promise, a failed assert would be swallowed
+		let check = (done, fn) => {
+			try {
+				fn();
+				done();
+			} catch (e) {
+				done(e);
+			}
+		};
+		let ids = [a, b, c, d, e, f, g];
+
+		before(function (done) {
+			let conf = JSON.parse(JSON.stringify(soajs.registry.tenantMetaDB.urac));
+			conf.name = "TES0_urac";
+			mongo = new Mongo(conf);
+			let records = [
+				user(a, "alice2", "alice2@example.test"),
+				user(b, "alice", "alice@example.test"),
+				user(c, "a@example.test", "c@example.test"),
+				user(d, "dee", "a@example.test"),
+				user(e, "eve", "eve@example.test", "inactive"),
+				user(f, "fay", "fay@example.test", "pendingJoin"),
+				user(g, "gus", "gus@example.test", "locked")
+			];
+			mongo.insertMany("users", records, null, false, (error) => {
+				assert.ifError(error);
+				done();
+			});
+		});
+
+		after(function (done) {
+			mongo.deleteMany("users", { "_id": { "$in": ids.map((id) => mongo.ObjectId(id)) } }, null, () => {
+				mongo.closeDb();
+				done();
+			});
+		});
+
+		it("finds the user by id, not another user holding the username", function (done) {
+			driver.getRecord(tes0(), { "id": a, "username": "alice" }, (error, record) => {
+				check(done, () => {
+					assert.ifError(error);
+					assert.equal(record._id.toString(), a);
+					assert.equal(record.username, "alice2");
+				});
+			});
+		});
+
+		it("answers 403 for an id that is not stored, whoever holds the username", function (done) {
+			driver.getRecord(tes0(), { "id": gone, "username": "alice" }, (error, record) => {
+				check(done, () => {
+					assert.ok(error);
+					assert.equal(error.code, 403);
+					assert.ok(!record);
+				});
+			});
+		});
+
+		it("finds the user by id when the username reads as an email another user holds", function (done) {
+			driver.getRecord(tes0(), { "id": c, "username": "a@example.test" }, (error, record) => {
+				check(done, () => {
+					assert.ifError(error);
+					assert.equal(record._id.toString(), c);
+				});
+			});
+		});
+
+		it("answers 403 for an id that is not stored, whoever holds the email", function (done) {
+			driver.getRecord(tes0(), { "id": gone, "username": "a@example.test" }, (error, record) => {
+				check(done, () => {
+					assert.ok(error);
+					assert.equal(error.code, 403);
+					assert.ok(!record);
+				});
+			});
+		});
+
+		it("finds by username, by email and by phone when no id is given", function (done) {
+			driver.getRecord(tes0(), { "username": "alice" }, (e1, byUsername) => {
+				driver.getRecord(tes0(), { "username": "a@example.test" }, (e2, byEmail) => {
+					driver.getRecord(tes0(), { "phone": "16179010000" }, (e3, byPhone) => {
+						check(done, () => {
+							assert.ifError(e1);
+							assert.ifError(e2);
+							assert.ifError(e3);
+							assert.equal(byUsername._id.toString(), b);
+							assert.equal(byEmail._id.toString(), d);
+							assert.equal(byPhone.email, "me@localhost.com");
+						});
+					});
+				});
+			});
+		});
+
+		// with a username or a phone, the user found by id must be active, as a user found by name
+		[
+			["an inactive user, its own username", { "id": e, "username": "eve" }, 406],
+			["an inactive user, another user's username", { "id": e, "username": "alice" }, 406],
+			["an inactive user, a username nobody holds", { "id": e, "username": "nobody" }, 406],
+			["an inactive user, with a phone", { "id": e, "phone": "16170000000" }, 406],
+			["a pending user", { "id": f, "username": "fay" }, 405],
+			["a user of another status", { "id": g, "username": "gus" }, 403],
+			["an inactive user by _id, with a username", { "_id": e, "username": "eve" }, 406]
+		].forEach(([name, input, status]) => {
+			it("answers " + status + " for " + name, function (done) {
+				driver.getRecord(tes0(), input, (error, record) => {
+					check(done, () => {
+						assert.ok(error);
+						assert.equal(error.code, status);
+						assert.ok(!record);
+					});
+				});
+			});
+		});
+
+		it("finds an inactive user by id or _id alone, as before", function (done) {
+			driver.getRecord(tes0(), { "id": e }, (e1, byId) => {
+				driver.getRecord(tes0(), { "_id": e }, (e2, byUnderscoreId) => {
+					check(done, () => {
+						assert.ifError(e1);
+						assert.ifError(e2);
+						assert.equal(byId._id.toString(), e);
+						assert.equal(byUnderscoreId._id.toString(), e);
+					});
+				});
+			});
+		});
+
+		it("finds the user by _id", function (done) {
+			this.timeout(5000);
+			driver.getRecord(tes0(), { "_id": a }, (error, record) => {
+				check(done, () => {
+					assert.ifError(error);
+					assert.equal(record._id.toString(), a);
+				});
+			});
+		});
+
+		it("answers 404 for an _id that is not an id", function (done) {
+			this.timeout(5000);
+			driver.getRecord(tes0(), { "_id": "777777777" }, (error) => {
+				check(done, () => {
+					assert.ok(error);
+					assert.equal(error.code, 404);
+				});
+			});
+		});
+	});
 });
