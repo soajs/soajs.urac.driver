@@ -175,19 +175,12 @@ let driver = {
 				modelUserObj = new SSOT.user(soajs);
 			}
 			let data = {};
-			if (input.phone) {
-				data.phone = input.phone;
-				resume();
-			} else if (input.username) {
-				if (pattern.test(input.username)) {
-					data.email = input.username;
-				} else {
-					data.username = input.username;
-				}
-				// data.username = input.username;
-				resume();
-			} else if (input.id) {
-				data.id = input.id;
+			//NOTE: an id, when given, is the only way the user is looked up; with a username or a phone the user
+			//		must be active as when found by them, an id alone is as before
+			let id = input.id || input._id;
+			let checkStatus = !!(id && (input.username || input.phone));
+			if (id) {
+				data.id = id;
 				modelUserObj.validateId(data, (err, _id) => {
 					if (err) {
 						modelUserObj.closeConnection();
@@ -197,8 +190,16 @@ let driver = {
 					data.id = _id;
 					resume();
 				});
-			} else if (input._id) {
-				data.id = input._id;
+			} else if (input.phone) {
+				data.phone = input.phone;
+				resume();
+			} else if (input.username) {
+				if (pattern.test(input.username)) {
+					data.email = input.username;
+				} else {
+					data.username = input.username;
+				}
+				resume();
 			} else {
 				resume();
 			}
@@ -211,6 +212,19 @@ let driver = {
 					}
 					if (!record) {
 						modelUserObj.closeConnection();
+						return cb({ "code": 403, "msg": driverConfig.errors[403] });
+					}
+					if (checkStatus && record.status !== "active") {
+						modelUserObj.closeConnection();
+						let status = record.status;
+						if (typeof status === "string" && status.indexOf("pending") !== -1) {
+							soajs.log.error("User [" + record.username + " - " + record.email + "] status is " + status);
+							return cb({ "code": 405, "msg": driverConfig.errors[405] });
+						}
+						if (status === "inactive") {
+							soajs.log.error("User [" + record.username + " - " + record.email + "] status is " + status);
+							return cb({ "code": 406, "msg": driverConfig.errors[406] });
+						}
 						return cb({ "code": 403, "msg": driverConfig.errors[403] });
 					}
 					delete record.password;
