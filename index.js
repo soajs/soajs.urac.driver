@@ -175,19 +175,10 @@ let driver = {
 				modelUserObj = new SSOT.user(soajs);
 			}
 			let data = {};
-			if (input.phone) {
-				data.phone = input.phone;
-				resume();
-			} else if (input.username) {
-				if (pattern.test(input.username)) {
-					data.email = input.username;
-				} else {
-					data.username = input.username;
-				}
-				// data.username = input.username;
-				resume();
-			} else if (input.id) {
-				data.id = input.id;
+			//NOTE: an id, when given, is the only way the user is looked up
+			let id = input.id || input._id;
+			if (id) {
+				data.id = id;
 				modelUserObj.validateId(data, (err, _id) => {
 					if (err) {
 						modelUserObj.closeConnection();
@@ -197,8 +188,16 @@ let driver = {
 					data.id = _id;
 					resume();
 				});
-			} else if (input._id) {
-				data.id = input._id;
+			} else if (input.phone) {
+				data.phone = input.phone;
+				resume();
+			} else if (input.username) {
+				if (pattern.test(input.username)) {
+					data.email = input.username;
+				} else {
+					data.username = input.username;
+				}
+				resume();
 			} else {
 				resume();
 			}
