@@ -269,12 +269,15 @@ describe("Unit test for: urac.driver", function () {
 		const c = "6b3000000000000000000c01";
 		const d = "6b3000000000000000000d01";
 		const gone = "6b30000000000000000000ff";
+		const e = "6b3000000000000000000e01";
+		const f = "6b3000000000000000000f01";
+		const g = "6b3000000000000000000a02";
 		let mongo = null;
 		let tes0 = () => Object.assign({}, soajs, { "tenant": tenant });
-		let user = (id, username, email) => {
+		let user = (id, username, email, status) => {
 			return {
 				"_id": mongo.ObjectId(id), "username": username, "email": email, "firstName": "made", "lastName": "up",
-				"status": "active", "profile": {}, "groups": [], "config": {}, "tenant": tenant, "ts": 1
+				"status": status || "active", "profile": {}, "groups": [], "config": {}, "tenant": tenant, "ts": 1
 			};
 		};
 		// the driver calls back from inside a promise, a failed assert would be swallowed
@@ -286,7 +289,7 @@ describe("Unit test for: urac.driver", function () {
 				done(e);
 			}
 		};
-		let ids = [a, b, c, d];
+		let ids = [a, b, c, d, e, f, g];
 
 		before(function (done) {
 			let conf = JSON.parse(JSON.stringify(soajs.registry.tenantMetaDB.urac));
@@ -296,7 +299,10 @@ describe("Unit test for: urac.driver", function () {
 				user(a, "alice2", "alice2@example.test"),
 				user(b, "alice", "alice@example.test"),
 				user(c, "a@example.test", "c@example.test"),
-				user(d, "dee", "a@example.test")
+				user(d, "dee", "a@example.test"),
+				user(e, "eve", "eve@example.test", "inactive"),
+				user(f, "fay", "fay@example.test", "pendingJoin"),
+				user(g, "gus", "gus@example.test", "locked")
 			];
 			mongo.insertMany("users", records, null, false, (error) => {
 				assert.ifError(error);
@@ -362,6 +368,40 @@ describe("Unit test for: urac.driver", function () {
 							assert.equal(byEmail._id.toString(), d);
 							assert.equal(byPhone.email, "me@localhost.com");
 						});
+					});
+				});
+			});
+		});
+
+		// with a username or a phone, the user found by id must be active, as a user found by name
+		[
+			["an inactive user, its own username", { "id": e, "username": "eve" }, 406],
+			["an inactive user, another user's username", { "id": e, "username": "alice" }, 406],
+			["an inactive user, a username nobody holds", { "id": e, "username": "nobody" }, 406],
+			["an inactive user, with a phone", { "id": e, "phone": "16170000000" }, 406],
+			["a pending user", { "id": f, "username": "fay" }, 405],
+			["a user of another status", { "id": g, "username": "gus" }, 403],
+			["an inactive user by _id, with a username", { "_id": e, "username": "eve" }, 406]
+		].forEach(([name, input, status]) => {
+			it("answers " + status + " for " + name, function (done) {
+				driver.getRecord(tes0(), input, (error, record) => {
+					check(done, () => {
+						assert.ok(error);
+						assert.equal(error.code, status);
+						assert.ok(!record);
+					});
+				});
+			});
+		});
+
+		it("finds an inactive user by id or _id alone, as before", function (done) {
+			driver.getRecord(tes0(), { "id": e }, (e1, byId) => {
+				driver.getRecord(tes0(), { "_id": e }, (e2, byUnderscoreId) => {
+					check(done, () => {
+						assert.ifError(e1);
+						assert.ifError(e2);
+						assert.equal(byId._id.toString(), e);
+						assert.equal(byUnderscoreId._id.toString(), e);
 					});
 				});
 			});
